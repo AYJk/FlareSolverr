@@ -10,6 +10,7 @@ from bottle_plugins.error_plugin import error_plugin
 from bottle_plugins.logger_plugin import logger_plugin
 from bottle_plugins import prometheus_plugin
 from dtos import V1RequestBase
+import fetch_endpoint
 import flaresolverr_service
 import utils
 
@@ -66,6 +67,25 @@ def controller_v1():
     if res.__error_500__:
         response.status = 500
     return utils.object_to_dict(res)
+
+
+@app.post('/fetch')
+def controller_fetch():
+    """
+    In-page fetch inside an existing warm session (fast path, no navigation)
+    """
+    try:
+        payload = request.json
+    except Exception:
+        payload = None
+    try:
+        content_length = request.content_length
+    except Exception:
+        content_length = None
+    status_code, body = fetch_endpoint.controller_fetch_endpoint(
+        payload, flaresolverr_service.SESSIONS_STORAGE, content_length)
+    response.status = status_code
+    return body
 
 
 if __name__ == "__main__":

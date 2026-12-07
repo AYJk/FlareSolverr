@@ -302,6 +302,31 @@ This works like `request.get`, with the addition of the postData parameter. Note
 | --------- | ------------------------------------------------------------------------ |
 | postData  | Must be a string with `application/x-www-form-urlencoded`. Eg: `a=b&c=d` |
 
+### + `/fetch` (fast path, no navigation)
+
+`POST /fetch` runs a same-origin `fetch()` inside an **existing** session's current page instead of navigating. The browser reuses its own cookies and TLS fingerprint, so a warm session can refresh data in a fraction of the time of `request.get`. Only the verified Arena leaderboard URLs below are allowed:
+
+- `https://arena.ai/leaderboard/text/overall-no-style-control?rankBy=labs`
+- `https://arena.ai/leaderboard/chat/text?rankBy=labs&scoring=raw`
+- `https://arena.ai/leaderboard/chat/text?scoring=raw&rankBy=labs`
+
+| Parameter | Notes |
+| --------- | ----- |
+| session   | Mandatory. Must already exist; unknown sessions return `404 {"error": "session_not_found"}` (never auto-created). |
+| url       | Mandatory. One of the allowlisted URLs above. |
+| variant   | Optional, `html` (default) or `rsc`. `rsc` sets `RSC: 1` and `Accept: text/x-component`. |
+| headers   | Optional. Only `Accept` and `RSC` are accepted; any other header is rejected. |
+
+Success is always HTTP 200 with `{"status": <upstream status>, "url": <final URL>, "text": <body>, "headers": {...}}`; an upstream non-200 (e.g. `403` with `cf-mitigated: challenge`) is passed through in `status`/`headers`, not converted to an endpoint error. Invalid payloads return `400 invalid_fetch_request`, a busy session returns `503 session_busy`, and timeouts/internal failures return `500 fetch_failed`. `/fetch` never returns 404 for errors other than a missing session, and it does not change `/v1` behaviour.
+
+Example:
+
+```bash
+curl -s -X POST http://127.0.0.1:8191/fetch \
+  -H 'Content-Type: application/json' \
+  -d '{"session": "my-session", "url": "https://arena.ai/leaderboard/chat/text?rankBy=labs&scoring=raw", "variant": "rsc", "headers": {"RSC": "1", "Accept": "text/x-component"}}'
+```
+
 ## Environment variables
 
 | Name                 | Default                | Notes                                                                                                                                    |

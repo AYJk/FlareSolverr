@@ -1,5 +1,6 @@
 import logging
-from dataclasses import dataclass
+import threading
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Optional, Tuple
 from uuid import uuid1
@@ -14,6 +15,9 @@ class Session:
     session_id: str
     driver: WebDriver
     created_at: datetime
+    # Serializes in-page /fetch calls on this browser; /v1 commands keep their
+    # existing (unlocked) behaviour.
+    lock: threading.Lock = field(default_factory=threading.Lock)
 
     def lifetime(self) -> timedelta:
         return datetime.now() - self.created_at
@@ -55,6 +59,10 @@ class SessionsStorage:
 
     def exists(self, session_id: str) -> bool:
         return session_id in self.sessions
+
+    def get_existing(self, session_id: str) -> Optional[Session]:
+        """Return a stored session without creating one (used by /fetch)."""
+        return self.sessions.get(session_id)
 
     def destroy(self, session_id: str) -> bool:
         """destroy closes the driver instance and removes session from the storage.
